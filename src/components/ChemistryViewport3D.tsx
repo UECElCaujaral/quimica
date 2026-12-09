@@ -390,6 +390,7 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
   const progressRef = useRef(progress);
   const isPlayingRef = useRef(isPlaying);
   const scenarioRef = useRef(scenario);
+  const inspectedElementRef = useRef(inspectedElement);
   const [webglLost, setWebglLost] = useState(false);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [detectedSoftwareGl, setDetectedSoftwareGl] = useState(false);
@@ -408,6 +409,10 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
   useEffect(() => {
     scenarioRef.current = scenario;
   }, [scenario]);
+
+  useEffect(() => {
+    inspectedElementRef.current = inspectedElement;
+  }, [inspectedElement]);
 
   // Persistent scene controller refs so React UI updates never recreate WebGLRenderer
   const sceneObjectsRef = useRef<{
@@ -456,7 +461,237 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
     capabilityContext?.getExtension('WEBGL_lose_context')?.loseContext();
     if (!hasWebGL2) {
       setWebglUnavailable(true);
-      return;
+
+      // Full-featured Canvas2D chemistry renderer for legacy GPUs.
+      // It keeps the scenario's actual molecules, bonds, phases and particles
+      // instead of replacing the laboratory with a static placeholder.
+      const canvas = document.createElement('canvas');
+      canvas.className = 'absolute inset-0 h-full w-full';
+      canvas.setAttribute('aria-label', 'Laboratorio de química en modo 2D');
+      container.innerHTML = '';
+      container.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      let frame = 0;
+      let disposed = false;
+      let lastFrame = 0;
+      let elapsed = 0;
+      let width = 0;
+      let height = 0;
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const resize = () => {
+        const rect = container.getBoundingClientRect();
+        width = Math.max(320, rect.width);
+        height = Math.max(340, rect.height);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resize();
+      const resizeObserver = new ResizeObserver(resize);
+      resizeObserver.observe(container);
+
+      const roundedRect = (x: number, y: number, w: number, h: number, r: number) => {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+      };
+      const hexToRgba = (hex: string, alpha: number) => {
+        const raw = hex.replace('#', '');
+        const value = parseInt(raw.length === 3 ? raw.split('').map((v) => v + v).join('') : raw, 16);
+        return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+      };
+      const drawAtom = (x: number, y: number, radius: number, color: string, label: string) => {
+        const glow = ctx.createRadialGradient(x, y, 1, x, y, radius * 2.8);
+        glow.addColorStop(0, hexToRgba(color, 0.42));
+        glow.addColorStop(1, hexToRgba(color, 0));
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(x, y, radius * 2.8, 0, Math.PI * 2); ctx.fill();
+        const ball = ctx.createRadialGradient(x - radius * 0.34, y - radius * 0.38, 1, x, y, radius);
+        ball.addColorStop(0, '#ffffff');
+        ball.addColorStop(0.18, color);
+        ball.addColorStop(1, '#101827');
+        ctx.fillStyle = ball;
+        ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = hexToRgba(color, 0.8); ctx.lineWidth = 1.2; ctx.stroke();
+        if (radius > 10) {
+          ctx.fillStyle = '#ffffff'; ctx.font = `600 ${Math.max(9, radius * 0.72)}px Inter, sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, x, y + 0.5);
+        }
+      };
+      const draw = (now: number) => {
+        if (disposed) return;
+        frame = requestAnimationFrame(draw);
+        if (now - lastFrame < 32) return;
+        const dt = Math.min(0.06, (now - (lastFrame || now)) / 1000);
+        lastFrame = now;
+        if (isPlayingRef.current) elapsed += dt;
+        const activeScenario = scenarioRef.current;
+        const t = progressRef.current;
+        const phase = activeScenario.phases.find((p) => t >= p.startProgress && t <= p.endProgress)
+          ?? activeScenario.phases[activeScenario.phases.length - 1];
+        const accent = activeScenario.flameColor || activeScenario.liquidColor || '#38bdf8';
+        const cx = width * 0.5;
+        const cy = height * 0.49;
+        ctx.clearRect(0, 0, width, height);
+
+        // Deep laboratory atmosphere, volumetric glows and fine technical grid.
+        const bg = ctx.createLinearGradient(0, 0, width, height);
+        bg.addColorStop(0, '#071426'); bg.addColorStop(0.52, '#0b1728'); bg.addColorStop(1, '#101329');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, width, height);
+        const aura = ctx.createRadialGradient(cx, cy, 10, cx, cy, Math.max(width, height) * 0.72);
+        aura.addColorStop(0, hexToRgba(accent, 0.17)); aura.addColorStop(1, 'rgba(4,10,24,0)');
+        ctx.fillStyle = aura; ctx.fillRect(0, 0, width, height);
+        ctx.save(); ctx.globalAlpha = 0.14; ctx.strokeStyle = '#5b91ba'; ctx.lineWidth = 1;
+        const grid = 34;
+        for (let x = (width * 0.5 % grid); x < width; x += grid) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+        for (let y = (height * 0.5 % grid); y < height; y += grid) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+        ctx.restore();
+
+        // Floating measurement marks and orbiting micro-particles.
+        for (let i = 0; i < 46; i++) {
+          const px = (i * 137.5 + 23) % width;
+          const py = (i * 83.7 + elapsed * (8 + i % 5) * (i % 2 ? 1 : -1) + height * 2) % height;
+          ctx.globalAlpha = 0.22 + (i % 4) * 0.12;
+          ctx.fillStyle = i % 3 ? '#9bdcff' : accent;
+          ctx.beginPath(); ctx.arc(px, py, i % 7 === 0 ? 2 : 1, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Soft glass laboratory vessel.
+        const vesselW = Math.min(190, width * 0.24);
+        const vesselH = Math.min(250, height * 0.42);
+        const vesselX = cx - vesselW / 2;
+        const vesselY = cy - vesselH * 0.12;
+        const liquidLevel = vesselY + vesselH * (0.48 - 0.12 * Math.sin(elapsed * 1.5));
+        ctx.save();
+        ctx.shadowColor = hexToRgba(accent, 0.35); ctx.shadowBlur = 28;
+        ctx.beginPath(); ctx.moveTo(vesselX + vesselW * 0.25, vesselY);
+        ctx.lineTo(vesselX + vesselW * 0.75, vesselY); ctx.lineTo(vesselX + vesselW * 0.7, vesselY + vesselH * 0.12);
+        ctx.lineTo(vesselX + vesselW * 0.92, vesselY + vesselH * 0.9);
+        ctx.quadraticCurveTo(vesselX + vesselW * 0.5, vesselY + vesselH * 1.04, vesselX + vesselW * 0.08, vesselY + vesselH * 0.9);
+        ctx.lineTo(vesselX + vesselW * 0.3, vesselY + vesselH * 0.12); ctx.closePath();
+        ctx.fillStyle = 'rgba(145,210,255,.055)'; ctx.fill();
+        ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(190,225,255,.72)'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.save(); ctx.beginPath(); ctx.rect(vesselX + 5, liquidLevel, vesselW - 10, vesselH * 0.55); ctx.clip();
+        const liquid = ctx.createLinearGradient(0, liquidLevel, 0, vesselY + vesselH);
+        liquid.addColorStop(0, hexToRgba(accent, 0.42)); liquid.addColorStop(1, hexToRgba(accent, 0.12));
+        ctx.fillStyle = liquid; ctx.fillRect(vesselX, liquidLevel, vesselW, vesselH);
+        ctx.strokeStyle = hexToRgba(accent, 0.8); ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(cx, liquidLevel, vesselW * 0.43, 8, 0, 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 10; i++) {
+          const bx = vesselX + 20 + ((i * 31 + Math.sin(elapsed * 1.7 + i) * 12) % (vesselW - 40));
+          const by = vesselY + vesselH - ((elapsed * (20 + i * 3) + i * 29) % (vesselH * 0.55));
+          ctx.strokeStyle = 'rgba(220,245,255,.58)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(bx, by, 2 + (i % 3), 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore(); ctx.restore();
+        ctx.fillStyle = 'rgba(226,242,255,.75)'; ctx.font = '10px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(activeScenario.apparatus.replace('_', ' ').toUpperCase(), cx, vesselY + vesselH + 24);
+
+        // Render actual scenario molecules and their bonds as luminous ball-and-stick models.
+        const molecules = activeScenario.molecules || [];
+        const maxMolecules = width < 560 ? 4 : 7;
+        molecules.slice(0, maxMolecules).forEach((mol, mi) => {
+          const appear = mol.stage === 'before' ? (t < 0.48 ? 1 : Math.max(0, 1 - (t - 0.48) * 3))
+            : mol.stage === 'after' ? Math.max(0, Math.min(1, (t - 0.38) * 3)) : 1;
+          if (appear <= 0.02 || !mol.atoms.length) return;
+          const start = mol.motion.startPos; const end = mol.motion.endPos;
+          const move = mol.motion.type === 'approach' ? Math.min(1, t * 1.8)
+            : mol.motion.type === 'recede' ? Math.max(0, 1 - t) : 0.5;
+          const mx = width * 0.5 + (start[0] + (end[0] - start[0]) * move) * Math.min(width * 0.12, 48);
+          const my = height * 0.48 - (start[1] + (end[1] - start[1]) * move) * Math.min(height * 0.1, 42) + Math.sin(elapsed * 1.4 + mi) * 7;
+          const scale = Math.min(24, Math.max(11, Math.min(width, height) * 0.027));
+          const pts = mol.atoms.map((atom, ai) => ({
+            x: mx + atom.pos[0] * scale,
+            y: my - atom.pos[1] * scale + atom.pos[2] * scale * 0.35,
+            color: atom.color || (atom.element === 'O' ? '#fb7185' : atom.element === 'H' ? '#e2e8f0' : atom.element === 'C' ? '#64748b' : '#60a5fa'),
+            label: atom.element,
+            r: (atom.radius || 0.34) * scale * 0.72,
+          }));
+          ctx.save(); ctx.globalAlpha = appear;
+          mol.bonds.forEach((bond) => {
+            const a = pts[bond.from]; const b = pts[bond.to]; if (!a || !b) return;
+            const dx = b.x - a.x; const dy = b.y - a.y; const len = Math.max(1, Math.hypot(dx, dy));
+            const nx = -dy / len * 3; const ny = dx / len * 3;
+            ctx.strokeStyle = 'rgba(219,234,254,.75)'; ctx.lineWidth = 2.3; ctx.lineCap = 'round';
+            for (let order = 0; order < bond.order; order++) {
+              const off = (order - (bond.order - 1) / 2) * 5;
+              ctx.beginPath(); ctx.moveTo(a.x + nx * off / 3, a.y + ny * off / 3); ctx.lineTo(b.x + nx * off / 3, b.y + ny * off / 3); ctx.stroke();
+            }
+          });
+          pts.forEach((p) => drawAtom(p.x, p.y, p.r, p.color, p.label));
+          ctx.restore();
+          ctx.fillStyle = 'rgba(226,240,255,.88)'; ctx.font = '600 11px Inter, sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(mol.formula || mol.name, mx, my + scale * 2.3 + 12);
+        });
+
+        // Selected element: animated Bohr atom with electron shells and orbiting electrons.
+        const element = inspectedElementRef.current;
+        if (element) {
+          const atomR = Math.min(30, Math.max(18, Math.min(width, height) * 0.045));
+          for (let shell = 0; shell < element.shells.length; shell++) {
+            const orbitR = atomR * (1.5 + shell * 1.08);
+            ctx.strokeStyle = 'rgba(125,211,252,.48)'; ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.ellipse(cx, cy, orbitR * 1.45, orbitR * 0.58, shell * 0.55, 0, Math.PI * 2); ctx.stroke();
+            for (let e = 0; e < element.shells[shell]; e++) {
+              const angle = elapsed * (1.2 + shell * 0.22) + e * Math.PI * 2 / element.shells[shell] + shell;
+              const ex = cx + Math.cos(angle) * orbitR * 1.45;
+              const ey = cy + Math.sin(angle) * orbitR * 0.58;
+              drawAtom(ex, ey, 4.5, '#67e8f9', '');
+            }
+          }
+          drawAtom(cx, cy, atomR, element.cpkHex, element.symbol);
+        }
+
+        // Reaction energy particles, matched to scenario particle type.
+        const particle = activeScenario.particles;
+        if (particle && particle.type !== 'none') {
+          for (let i = 0; i < Math.min(36, particle.count); i++) {
+            const p = (elapsed * (0.22 + (i % 7) * 0.035) + i / 36) % 1;
+            let px = cx + Math.sin(i * 12.9) * 125;
+            let py = cy + Math.cos(i * 7.7) * 75;
+            if (particle.type === 'sparks') { px += Math.cos(i * 2.4) * p * 180; py -= p * 145; }
+            else if (particle.type === 'electrons') { const a = p * Math.PI * 2; px = cx + Math.cos(a + i) * (75 + i % 4 * 18); py = cy + Math.sin(a + i) * 42; }
+            else { py -= p * 180; px += Math.sin(elapsed * 2 + i) * 12; }
+            ctx.fillStyle = hexToRgba(particle.color || accent, 0.25 + 0.65 * (1 - p));
+            ctx.beginPath(); ctx.arc(px, py, 1.5 + (i % 3), 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Compact cinematic HUD and live reaction progress.
+        ctx.save();
+        roundedRect(18, 18, Math.min(260, width - 36), 58, 12);
+        ctx.fillStyle = 'rgba(5,14,29,.72)'; ctx.fill();
+        ctx.strokeStyle = 'rgba(125,211,252,.2)'; ctx.lineWidth = 1; ctx.stroke();
+        ctx.textAlign = 'left'; ctx.fillStyle = '#7dd3fc'; ctx.font = '700 9px Inter, sans-serif';
+        ctx.fillText('QUÍMICA  /  LABORATORIO INTERACTIVO', 32, 38);
+        ctx.fillStyle = '#f8fafc'; ctx.font = '600 13px Inter, sans-serif';
+        ctx.fillText(activeScenario.title.slice(0, 31), 32, 58);
+        const panelW = Math.min(245, width - 36); const panelX = width - panelW - 18;
+        roundedRect(panelX, 18, panelW, 58, 12);
+        ctx.fillStyle = 'rgba(5,14,29,.72)'; ctx.fill(); ctx.strokeStyle = 'rgba(125,211,252,.2)'; ctx.stroke();
+        ctx.textAlign = 'right'; ctx.fillStyle = '#a5b4fc'; ctx.font = '600 9px Inter, sans-serif';
+        ctx.fillText(phase?.label?.toUpperCase() || 'REACCIÓN', width - 32, 39);
+        ctx.fillStyle = '#e2e8f0'; ctx.font = '11px Inter, sans-serif';
+        ctx.fillText(activeScenario.equation.slice(0, 30), width - 32, 58);
+        ctx.restore();
+
+        // Bottom progress rail and phase caption.
+        const railW = Math.min(width - 48, 420); const railX = (width - railW) / 2; const railY = height - 35;
+        ctx.fillStyle = 'rgba(148,163,184,.2)'; roundedRect(railX, railY, railW, 4, 2); ctx.fill();
+        const fill = ctx.createLinearGradient(railX, 0, railX + railW, 0);
+        fill.addColorStop(0, '#38bdf8'); fill.addColorStop(1, accent);
+        ctx.fillStyle = fill; roundedRect(railX, railY, railW * Math.max(0, Math.min(1, t)), 4, 2); ctx.fill();
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '10px Inter, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(phase?.description?.slice(0, 92) || 'Explora la reacción molecular', width / 2, height - 48);
+      };
+      frame = requestAnimationFrame(draw);
+      return () => {
+        disposed = true;
+        cancelAnimationFrame(frame);
+        resizeObserver.disconnect();
+        canvas.remove();
+      };
     }
 
     setDetectedSoftwareGl(isSoftwareGl);
@@ -1059,27 +1294,9 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
   return (
     <div className="relative flex-1 w-full min-h-[340px] bg-[#0B101B] overflow-hidden">
       {/* Dedicated WebGL Mount Container */}
-      <div ref={mountRef} className={`w-full h-full cursor-grab active:cursor-grabbing ${webglUnavailable ? 'hidden' : ''}`} />
+      <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing" />
 
-      {webglUnavailable && (
-        <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_45%,#142b49_0%,#0b101b_68%)]">
-          <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'linear-gradient(rgba(56,189,248,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.18) 1px,transparent 1px)', backgroundSize: '42px 42px' }} />
-          <div className="relative flex flex-col items-center justify-center px-6 text-center">
-            <div className="relative flex h-56 w-56 items-center justify-center sm:h-72 sm:w-72">
-              <div className="absolute inset-5 rounded-full border border-sky-400/35 rotate-12" />
-              <div className="absolute inset-0 rounded-full border border-cyan-300/25 -rotate-12" />
-              <div className="absolute inset-10 rounded-full border border-indigo-300/30 rotate-45" />
-              <div className="absolute h-16 w-16 rounded-full bg-amber-300 shadow-[0_0_55px_18px_rgba(251,191,36,.28)]" />
-              {['-translate-x-20 -translate-y-12 bg-sky-300','translate-x-20 -translate-y-10 bg-rose-400','translate-x-0 translate-y-24 bg-emerald-300'].map((cls) => <span key={cls} className={`absolute h-5 w-5 rounded-full shadow-[0_0_22px_currentColor] ${cls}`} />)}
-            </div>
-            <div className="mt-3 max-w-lg rounded-xl border border-sky-400/20 bg-slate-950/65 px-5 py-4 shadow-2xl">
-              <p className="text-[10px] font-mono uppercase tracking-[.24em] text-sky-300">Modo de compatibilidad 2D</p>
-              <h2 className="mt-1 text-lg font-semibold text-white">Vista molecular simplificada</h2>
-              <p className="mt-2 text-xs leading-relaxed text-slate-300">Este equipo no dispone de WebGL 2. El laboratorio sigue disponible en modo ligero; puedes explorar los elementos y las reacciones sin que la aplicación se bloquee.</p>
-            </div>
-          </div>
-        </div>
-      )}
+}
 
       {/* Top-Left Semantic Info Overlay (No backdrop-blur over WebGL, no pills) */}
       <div className="pointer-events-none absolute top-4 left-4 right-4 sm:right-auto max-w-xl z-10">
