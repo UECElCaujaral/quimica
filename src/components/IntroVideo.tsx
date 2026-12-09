@@ -427,30 +427,100 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
           ctx2d.fill();
         }
         ctx2d.globalAlpha = 1;
+        // Nebula clouds, moving comets and layered orbital infographic rings.
         const radius = Math.min(w, h) * (0.13 + local * 0.025);
         ctx2d.save();
+        const nebula = ctx2d.createRadialGradient(w * 0.78, h * 0.22, 2, w * 0.78, h * 0.22, Math.max(w, h) * 0.42);
+        nebula.addColorStop(0, act.glowColor + '55');
+        nebula.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx2d.fillStyle = nebula; ctx2d.fillRect(0, 0, w, h);
+        for (let i = 0; i < Math.max(2, act.cometCount); i++) {
+          const travel = (t * (0.12 + i * 0.025) + i * 0.21) % 1;
+          const sx = w * (0.92 + i * 0.08) - travel * w * 1.35;
+          const sy = h * (0.08 + i * 0.13) + travel * h * 0.62;
+          const tail = ctx2d.createLinearGradient(sx, sy, sx + 90, sy - 38);
+          tail.addColorStop(0, act.accentColor); tail.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx2d.strokeStyle = tail; ctx2d.lineWidth = 3 + (i % 3); ctx2d.lineCap = 'round';
+          ctx2d.beginPath(); ctx2d.moveTo(sx, sy); ctx2d.lineTo(sx + 90, sy - 38); ctx2d.stroke();
+        }
         ctx2d.translate(cx, cy);
         ctx2d.rotate(t * 0.12);
-        for (let ring = 0; ring < 3; ring++) {
+        for (let ring = 0; ring < Math.max(3, act.ringCount); ring++) {
+          const pulse = 1 + Math.sin(t * 1.5 + ring) * 0.025;
           ctx2d.beginPath();
-          ctx2d.ellipse(0, 0, radius * (1 + ring * 0.38), radius * (0.42 + ring * 0.12), ring * 0.7, 0, Math.PI * 2);
+          ctx2d.ellipse(0, 0, radius * (1 + ring * 0.29) * pulse, radius * (0.42 + ring * 0.11), ring * 0.48, 0, Math.PI * 2);
           ctx2d.strokeStyle = ring % 2 ? act.glowColor : act.accentColor;
-          ctx2d.globalAlpha = 0.65 - ring * 0.12;
-          ctx2d.lineWidth = 2;
+          ctx2d.globalAlpha = 0.52 - ring * 0.055; ctx2d.lineWidth = ring === 0 ? 2.5 : 1.4;
+          ctx2d.setLineDash(ring % 2 ? [5, 11] : []);
           ctx2d.stroke();
         }
+        ctx2d.setLineDash([]); ctx2d.globalAlpha = 1;
+
+        const subject = act.subjectType;
+        if (subject === 'bohr_atom') {
+          for (let shell = 0; shell < 4; shell++) {
+            ctx2d.save(); ctx2d.rotate(shell * 0.58 + t * (shell % 2 ? -0.16 : 0.12));
+            ctx2d.beginPath(); ctx2d.ellipse(0, 0, radius * (0.7 + shell * 0.32), radius * (0.42 + shell * 0.2), 0, 0, Math.PI * 2);
+            ctx2d.strokeStyle = shell % 2 ? act.glowColor : act.accentColor; ctx2d.lineWidth = 2; ctx2d.globalAlpha = 0.75; ctx2d.stroke();
+            const electrons = shell + 2;
+            for (let e = 0; e < electrons; e++) {
+              const a = t * (1.1 + shell * 0.18) + e * Math.PI * 2 / electrons;
+              const ex = Math.cos(a) * radius * (0.7 + shell * 0.32);
+              const ey = Math.sin(a) * radius * (0.42 + shell * 0.2);
+              ctx2d.fillStyle = '#dffaff'; ctx2d.shadowColor = act.accentColor; ctx2d.shadowBlur = 12;
+              ctx2d.beginPath(); ctx2d.arc(ex, ey, 5, 0, Math.PI * 2); ctx2d.fill();
+            }
+            ctx2d.restore();
+          }
+        } else if (subject === 'periodic_wall') {
+          const tile = Math.min(34, w / 24); const startX = -9.5 * tile; const startY = -3.5 * tile;
+          PERIODIC_ELEMENTS.forEach((el) => {
+            const x = startX + (el.gridCol - 1) * tile; const y = startY + (el.gridRow - 1) * tile;
+            const highlight = act.highlightedCategory === 'all' || el.category === act.highlightedCategory;
+            ctx2d.globalAlpha = highlight ? 0.95 : 0.2;
+            ctx2d.fillStyle = highlight ? act.accentColor + '33' : '#64748b22';
+            ctx2d.strokeStyle = highlight ? act.accentColor : '#94a3b8';
+            ctx2d.lineWidth = highlight ? 1.4 : 0.6;
+            ctx2d.fillRect(x, y, tile - 3, tile - 3); ctx2d.strokeRect(x, y, tile - 3, tile - 3);
+            if (tile > 20) { ctx2d.fillStyle = '#fff'; ctx2d.font = `bold ${Math.max(7, tile * 0.31)}px sans-serif`; ctx2d.textAlign = 'center'; ctx2d.fillText(el.symbol, x + tile / 2 - 1, y + tile * 0.64); }
+          });
+          ctx2d.globalAlpha = 1;
+        } else if (subject === 'planet_molecules') {
+          const planet = ctx2d.createRadialGradient(-radius * 0.25, -radius * 0.3, 2, 0, 0, radius * 0.82);
+          planet.addColorStop(0, '#d9f99d'); planet.addColorStop(0.42, act.accentColor); planet.addColorStop(1, '#142c62');
+          ctx2d.fillStyle = planet; ctx2d.shadowColor = act.glowColor; ctx2d.shadowBlur = 36;
+          ctx2d.beginPath(); ctx2d.arc(0, 0, radius * 0.72, 0, Math.PI * 2); ctx2d.fill(); ctx2d.shadowBlur = 0;
+          ctx2d.strokeStyle = act.glowColor; ctx2d.globalAlpha = 0.8; ctx2d.lineWidth = 5;
+          ctx2d.beginPath(); ctx2d.ellipse(0, 0, radius * 1.3, radius * 0.38, -0.28, 0, Math.PI * 2); ctx2d.stroke();
+          for (let m = 0; m < 5; m++) {
+            const a = t * 0.5 + m * Math.PI * 2 / 5;
+            const mx = Math.cos(a) * radius * 1.55; const my = Math.sin(a) * radius * 0.72;
+            ctx2d.fillStyle = m % 2 ? act.accentColor : '#f8fafc';
+            ctx2d.beginPath(); ctx2d.arc(mx, my, 7 + (m % 2) * 3, 0, Math.PI * 2); ctx2d.fill();
+            ctx2d.strokeStyle = '#dbeafe'; ctx2d.lineWidth = 2; ctx2d.beginPath(); ctx2d.moveTo(mx, my); ctx2d.lineTo(mx + 18, my - 12); ctx2d.stroke();
+          }
+        } else if (subject === 'reaction_burst') {
+          for (let p = 0; p < Math.min(70, act.particleCount); p++) {
+            const a = p * 2.399 + t * 0.35; const travel = ((t * (0.18 + (p % 7) * 0.018) + p / 70) % 1);
+            const r = radius * (0.18 + travel * 1.75);
+            ctx2d.fillStyle = p % 2 ? act.accentColor : act.glowColor; ctx2d.globalAlpha = 1 - travel;
+            ctx2d.beginPath(); ctx2d.arc(Math.cos(a) * r, Math.sin(a) * r, 2 + (p % 4), 0, Math.PI * 2); ctx2d.fill();
+          }
+          ctx2d.globalAlpha = 1;
+        } else {
+          const core = ctx2d.createRadialGradient(-radius * 0.2, -radius * 0.25, 4, 0, 0, radius * 0.78);
+          core.addColorStop(0, '#ffffff'); core.addColorStop(0.3, act.accentColor); core.addColorStop(1, act.glowColor);
+          ctx2d.fillStyle = core; ctx2d.shadowColor = act.glowColor; ctx2d.shadowBlur = 38;
+          ctx2d.beginPath(); ctx2d.arc(0, 0, radius * 0.58, 0, Math.PI * 2); ctx2d.fill(); ctx2d.shadowBlur = 0;
+          for (let ray = 0; ray < 12; ray++) {
+            const a = ray * Math.PI / 6 + t * 0.25;
+            ctx2d.strokeStyle = act.accentColor; ctx2d.globalAlpha = 0.65;
+            ctx2d.lineWidth = ray % 3 === 0 ? 3 : 1.4;
+            ctx2d.beginPath(); ctx2d.moveTo(Math.cos(a) * radius * 0.68, Math.sin(a) * radius * 0.68);
+            ctx2d.lineTo(Math.cos(a) * radius * (1.1 + (ray % 3) * 0.12), Math.sin(a) * radius * (1.1 + (ray % 3) * 0.12)); ctx2d.stroke();
+          }
+        }
         ctx2d.globalAlpha = 1;
-        const core = ctx2d.createRadialGradient(0, 0, 4, 0, 0, radius * 0.72);
-        core.addColorStop(0, '#ffffff');
-        core.addColorStop(0.35, act.accentColor);
-        core.addColorStop(1, act.glowColor);
-        ctx2d.fillStyle = core;
-        ctx2d.shadowColor = act.glowColor;
-        ctx2d.shadowBlur = 28;
-        ctx2d.beginPath();
-        ctx2d.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
-        ctx2d.fill();
-        ctx2d.shadowBlur = 0;
         ctx2d.restore();
         fallbackFrame = window.requestAnimationFrame(fallbackTick);
       };
