@@ -10,6 +10,7 @@ import { PeriodicTableStrip } from './components/PeriodicTableStrip';
 import { ChemistryViewport3D } from './components/ChemistryViewport3D';
 import { ScenarioDock } from './components/ScenarioDock';
 import { PRESET_SCENARIOS } from './data/presetScenarios';
+import { getApiUrl, getStaticAudioUrl, pickBestSpanishVoice } from './utils/api';
 import { buildLocalChemistryScenario } from './utils/localChemistryFallback';
 import type {
   ChemistryScenario,
@@ -90,9 +91,9 @@ export default function App() {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'es-ES';
-    utter.rate = 0.98;
-    const voices = window.speechSynthesis.getVoices();
-    const esVoice = voices.find((v) => v.lang.toLowerCase().startsWith('es'));
+    utter.rate = 0.92;
+    utter.pitch = 0.88;
+    const esVoice = pickBestSpanishVoice(window.speechSynthesis.getVoices());
     if (esVoice) utter.voice = esVoice;
 
     utter.onend = () => setIsSpeaking(false);
@@ -104,27 +105,12 @@ export default function App() {
   }, []);
 
   const playNarration = useCallback(
-    async (text: string) => {
+    async (text: string, audioFile?: string) => {
       stopNarration();
       if (!text.trim()) return;
 
-      setIsLoadingAudio(true);
-      try {
-        const res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
-        });
-
-        if (!res.ok || !(res.headers.get('content-type') || '').includes('audio')) {
-          setIsLoadingAudio(false);
-          speakWithBrowserFallback(text);
-          return;
-        }
-
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        audioUrlRef.current = url;
+      const playAudioElement = async (url: string, revokeAfterStop: boolean) => {
+        audioUrlRef.current = revokeAfterStop ? url : null;
         const audio = new Audio(url);
         audioRef.current = audio;
 
@@ -139,10 +125,41 @@ export default function App() {
         setIsLoadingAudio(false);
         setIsSpeaking(true);
         await audio.play();
+      };
+
+      setIsLoadingAudio(true);
+      try {
+        const res = await fetch(getApiUrl('/api/tts'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text }),
+        });
+
+        if (res.ok && (res.headers.get('content-type') || '').includes('audio')) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          await playAudioElement(url, true);
+          return;
+        }
       } catch {
-        setIsLoadingAudio(false);
-        speakWithBrowserFallback(text);
+        // Fall through to pre-rendered ElevenLabs audio or browser speech
       }
+
+      if (audioFile) {
+        try {
+          const staticUrl = getStaticAudioUrl(audioFile);
+          const staticCheck = await fetch(staticUrl, { method: 'HEAD' });
+          if (staticCheck.ok) {
+            await playAudioElement(staticUrl, false);
+            return;
+          }
+        } catch {
+          // Fall through to browser speech
+        }
+      }
+
+      setIsLoadingAudio(false);
+      speakWithBrowserFallback(text);
     },
     [stopNarration, speakWithBrowserFallback],
   );
@@ -151,7 +168,7 @@ export default function App() {
     if (isSpeaking) {
       stopNarration();
     } else {
-      void playNarration(scenario.narrationScript);
+      void playNarration(scenario.narrationScript, scenario.audioFile);
     }
   };
 
@@ -176,11 +193,11 @@ export default function App() {
       setProgress(0);
       setIsPlaying(true);
       setIsGenerating(false);
-      void playNarration(nextScenario.narrationScript);
+      void playNarration(nextScenario.narrationScript, nextScenario.audioFile);
     };
 
     try {
-      const res = await fetch('/api/chemistry-scenario', {
+      const res = await fetch(getApiUrl('/api/chemistry-scenario'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

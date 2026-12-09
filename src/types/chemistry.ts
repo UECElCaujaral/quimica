@@ -97,6 +97,7 @@ export interface ChemistryScenario {
   category: string;
   summary: string;
   narrationScript: string;
+  audioFile?: string;
   environmentMood: EnvironmentMood;
   apparatus: ApparatusType;
   liquidColor?: string;

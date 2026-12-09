@@ -24,6 +24,7 @@ const CURATED_SCENARIOS: Array<{
         'El sodio cede un electrón rápidamente al agua, formando hidróxido de sodio disuelto y liberando gas hidrógeno con intensa energía térmica.',
       narrationScript:
         'Observamos al sodio metálico entrar en contacto con el agua. Su electrón de valencia se transfiere de inmediato, rompiendo enlaces del agua para liberar hidrógeno gaseoso en burbujas rápidas y formar hidróxido de sodio alcalino con un marcado desprendimiento de calor.',
+      audioFile: 'sodio-agua.mp3',
       environmentMood: 'exothermic',
       apparatus: 'beaker',
       liquidColor: '#ec4899',
@@ -124,6 +125,7 @@ const CURATED_SCENARIOS: Array<{
         'Un protón del ácido clorhídrico se combina con el grupo hidroxilo del hidróxido de sodio para producir agua neutra y cloruro de sodio disuelto.',
       narrationScript:
         'En esta neutralización, el ácido clorhídrico dona su protón hacia el grupo hidroxilo del hidróxido de sodio. Al unirse, forman moléculas estables de agua mientras los iones sodio y cloruro quedan en equilibrio formando sal común en solución.',
+      audioFile: 'neutralizacion.mp3',
       environmentMood: 'acid_base',
       apparatus: 'flask',
       liquidColor: '#10b981',
@@ -227,6 +229,7 @@ const CURATED_SCENARIOS: Array<{
         'Con energía lumínica, el dióxido de carbono y el agua se reorganizan en moléculas ricas en energía como la glucosa y liberan oxígeno molecular.',
       narrationScript:
         'Durante la fotosíntesis, la luz impulsa la transformación del dióxido de carbono y el agua. Sus átomos de carbono, hidrógeno y oxígeno se ensamblan en anillos energéticos de glucosa mientras liberan oxígeno puro hacia la atmósfera.',
+      audioFile: 'fotosintesis.mp3',
       environmentMood: 'endothermic',
       apparatus: 'open_stage',
       highlightedElements: ['C', 'H', 'O'],
@@ -357,6 +360,7 @@ const CURATED_SCENARIOS: Array<{
           'Seis átomos de carbono forman un hexágono plano perfecto con enlaces conjugados resonantes, unidos cada uno a un átomo de hidrógeno.',
         narrationScript:
           'Observamos la elegante simetría hexagonal del benceno. Sus seis átomos de carbono comparten electrones deslocalizados alrededor del anillo, alternando enlaces simples y dobles en resonancia continua, lo que le otorga una estabilidad química extraordinaria.',
+        audioFile: 'benceno.mp3',
         environmentMood: 'crystal',
         apparatus: 'open_stage',
         highlightedElements: ['C', 'H'],
@@ -410,6 +414,7 @@ const CURATED_SCENARIOS: Array<{
         'El magnesio metálico arde con una llama blanca brillante al reaccionar con el oxígeno del aire, produciendo óxido de magnesio sólido.',
       narrationScript:
         'Al calentar magnesio en presencia de oxígeno, los átomos metálicos ceden dos electrones al oxígeno generando una luz blanca muy intensa. Como resultado cristaliza óxido de magnesio blanco con enlaces iónicos muy fuertes.',
+      audioFile: 'magnesio.mp3',
       environmentMood: 'exothermic',
       apparatus: 'burner',
       flameColor: '#e0f2fe',

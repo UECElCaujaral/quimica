@@ -10,6 +10,7 @@ export const PRESET_SCENARIOS: ChemistryScenario[] = [
       'El metano reacciona con oxígeno molecular sobre la llama del mechero, liberando energía térmica al reorganizarse en dióxido de carbono y vapor de agua.',
     narrationScript:
       'Observamos la combustión completa del metano. Una molécula tetraédrica de metano colisiona con dos moléculas de oxígeno diatómico sobre el mechero Bunsen. Al superar la energía de activación, los enlaces carbono hidrógeno y oxígeno oxígeno se rompen. Finalmente, los átomos se reorganizan liberando calor intenso para formar una molécula lineal de dióxido de carbono y dos moléculas angulares de agua en estado de vapor.',
+    audioFile: 'combustion-metano.mp3',
     environmentMood: 'exothermic',
     apparatus: 'burner',
     flameColor: '#fb923c',
@@ -184,6 +185,7 @@ export const PRESET_SCENARIOS: ChemistryScenario[] = [
       'Una corriente eléctrica atraviesa la cuba electrolítica, separando las moléculas de agua en gas hidrógeno en el cátodo y gas oxígeno en el ánodo.',
     narrationScript:
       'En esta celda de electrólisis aplicamos corriente continua a través de dos electrodos sumergidos en agua. Las moléculas de agua se disocian mediante transferencia de electrones. En el cátodo negativo se libera hidrógeno gaseoso en proporción doble, mientras que en el ánodo positivo ascienden burbujas de oxígeno molecular puro.',
+    audioFile: 'electrolisis-agua.mp3',
     environmentMood: 'electrolysis',
     apparatus: 'electrodes',
     liquidColor: '#0284c7',
@@ -328,6 +330,7 @@ export const PRESET_SCENARIOS: ChemistryScenario[] = [
       'Cada átomo de sodio cede un electrón de valencia al cloro, generando iones opuestos que se atraen electrostáticamente formando una red cristalina cúbica.',
     narrationScript:
       'Aquí visualizamos la formación de la sal común, el cloruro de sodio. El sodio metálico cede con facilidad su único electrón externo hacia el cloro, que tiene una alta afinidad electrónica. Al transferirse la carga, el sodio se convierte en catión positivo y el cloro en anión cloruro negativo, atrayéndose con fuerza hasta ordenarse en una estable red cristalina cúbica.',
+    audioFile: 'enlace-ionico-nacl.mp3',
     environmentMood: 'crystal',
     apparatus: 'open_stage',
     highlightedElements: ['Na', 'Cl'],
@@ -443,6 +446,7 @@ export const PRESET_SCENARIOS: ChemistryScenario[] = [
       'Sobre un catalizador de hierro, el triple enlace del nitrógeno se debilita para combinarse con hidrógeno y formar moléculas piramidales de amoníaco.',
     narrationScript:
       'En el proceso Haber-Bosch sintetizamos amoníaco a partir de nitrógeno del aire e hidrógeno gaseoso. El nitrógeno posee un enlace triple muy difícil de romper, por lo que empleamos un catalizador sólido de hierro en la cámara. Al adsorberse en la superficie metálica, los átomos se combinan progresivamente formando moléculas piramidales de amoníaco.',
+    audioFile: 'sintesis-amoniaco.mp3',
     environmentMood: 'endothermic',
     apparatus: 'catalyst',
     highlightedElements: ['N', 'H', 'Fe'],

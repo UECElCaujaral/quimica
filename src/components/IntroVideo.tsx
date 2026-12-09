@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Play, Pause, SkipForward, Upload, Sparkles, Loader2 } from 'lucide-react';
 import { PERIODIC_ELEMENTS } from '../data/periodicTable';
+import { getApiUrl, getStaticAudioUrl, pickBestSpanishVoice } from '../utils/api';
 import type { PrologueAct, PrologueChoreography } from '../types/chemistry';
 
 interface IntroVideoProps {
@@ -189,8 +190,9 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
 
     // 1. Ask AI to create the Kurzgesagt 2D+3D animation choreography + Spanish narration
     let nextChoreography = FALLBACK_CHOREOGRAPHY;
+    let usedFallbackChoreography = true;
     try {
-      const choreoRes = await fetch('/api/prologue-animation', {
+      const choreoRes = await fetch(getApiUrl('/api/prologue-animation'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
@@ -198,19 +200,62 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
         const payload = (await choreoRes.json()) as { choreography?: PrologueChoreography };
         if (payload.choreography && Array.isArray(payload.choreography.acts) && payload.choreography.acts.length > 0) {
           nextChoreography = payload.choreography;
+          usedFallbackChoreography = false;
         }
       }
     } catch {
       nextChoreography = FALLBACK_CHOREOGRAPHY;
+      usedFallbackChoreography = true;
     }
 
     if (completedRef.current) return;
     setChoreography(nextChoreography);
     choreographyRef.current = nextChoreography;
 
-    // 2. Fetch ElevenLabs Kurzgesagt-style Spanish voice audio matching the AI script
+    const attachAudioUrlAndPlay = async (url: string, revokeOnCleanup: boolean): Promise<boolean> => {
+      if (completedRef.current) return false;
+      audioUrlRef.current = revokeOnCleanup ? url : null;
+      const audio = new Audio(url);
+      audio.preload = 'auto';
+      audioRef.current = audio;
+
+      audio.onplay = () => {
+        isAudioActuallyPlayingRef.current = true;
+        setStatus('playing');
+      };
+      audio.onpause = () => {
+        isAudioActuallyPlayingRef.current = false;
+        if (!completedRef.current && !audio.ended) {
+          setStatus('paused');
+        }
+      };
+      audio.onended = () => {
+        isAudioActuallyPlayingRef.current = false;
+        timelineNormRef.current = 1;
+        triggerComplete();
+      };
+      audio.onerror = () => {
+        isAudioActuallyPlayingRef.current = false;
+        setStatus('ready-to-play');
+      };
+
+      if (autoAttemptPlay) {
+        try {
+          await audio.play();
+          return true;
+        } catch {
+          isAudioActuallyPlayingRef.current = false;
+          setStatus('ready-to-play');
+          return true;
+        }
+      }
+      setStatus('ready-to-play');
+      return true;
+    };
+
+    // 2. Fetch live ElevenLabs Kurzgesagt-style Spanish voice audio matching the AI script
     try {
-      const ttsRes = await fetch('/api/tts', {
+      const ttsRes = await fetch(getApiUrl('/api/tts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: nextChoreography.narrationScript }),
@@ -219,54 +264,29 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
       if (ttsRes.ok && (ttsRes.headers.get('content-type') || '').includes('audio')) {
         const blob = await ttsRes.blob();
         if (completedRef.current) return;
-
         const url = URL.createObjectURL(blob);
-        audioUrlRef.current = url;
-        const audio = new Audio(url);
-        audio.preload = 'auto';
-        audioRef.current = audio;
-
-        audio.onplay = () => {
-          isAudioActuallyPlayingRef.current = true;
-          setStatus('playing');
-        };
-        audio.onpause = () => {
-          isAudioActuallyPlayingRef.current = false;
-          if (!completedRef.current && !audio.ended) {
-            setStatus('paused');
-          }
-        };
-        audio.onended = () => {
-          isAudioActuallyPlayingRef.current = false;
-          timelineNormRef.current = 1;
-          triggerComplete();
-        };
-        audio.onerror = () => {
-          isAudioActuallyPlayingRef.current = false;
-          setStatus('ready-to-play');
-        };
-
-        if (autoAttemptPlay) {
-          try {
-            await audio.play();
-            // onplay sets status = 'playing'
-            return;
-          } catch {
-            // Browser blocked autoplay without user gesture: keep animation frozen at frame 0!
-            isAudioActuallyPlayingRef.current = false;
-            setStatus('ready-to-play');
-            return;
-          }
-        } else {
-          setStatus('ready-to-play');
-          return;
-        }
+        await attachAudioUrlAndPlay(url, true);
+        return;
       }
     } catch {
-      // Fall through to speech fallback readiness
+      // Fall through to pre-rendered ElevenLabs MP3 or speech fallback
     }
 
-    // SpeechSynthesis fallback (only starts when user clicks if autoplay unavailable)
+    // 3. Static GitHub Pages fallback: play pre-rendered ElevenLabs Kurzgesagt-style MP3
+    if (usedFallbackChoreography) {
+      try {
+        const staticAudioUrl = getStaticAudioUrl('prologue.mp3');
+        const staticRes = await fetch(staticAudioUrl, { method: 'HEAD' });
+        if (staticRes.ok) {
+          await attachAudioUrlAndPlay(staticAudioUrl, false);
+          return;
+        }
+      } catch {
+        // Fall through to browser speech synthesis if static asset unavailable
+      }
+    }
+
+    // 4. Last-resort browser SpeechSynthesis fallback
     usingSpeechFallbackRef.current = true;
     const words = nextChoreography.narrationScript.trim().split(/\s+/).length;
     speechEstDurationMsRef.current = Math.max(14000, (words / 2.3) * 1000);
@@ -330,10 +350,9 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
         speechElapsedMsRef.current = 0;
         const utter = new SpeechSynthesisUtterance(choreographyRef.current.narrationScript);
         utter.lang = 'es-ES';
-        utter.rate = 0.94;
-        utter.pitch = 0.9;
-        const voices = window.speechSynthesis.getVoices();
-        const esVoice = voices.find((v) => v.lang.toLowerCase().startsWith('es'));
+        utter.rate = 0.92;
+        utter.pitch = 0.88;
+        const esVoice = pickBestSpanishVoice(window.speechSynthesis.getVoices());
         if (esVoice) utter.voice = esVoice;
 
         utter.onstart = () => {
