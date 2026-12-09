@@ -10,6 +10,7 @@ import { PeriodicTableStrip } from './components/PeriodicTableStrip';
 import { ChemistryViewport3D } from './components/ChemistryViewport3D';
 import { ScenarioDock } from './components/ScenarioDock';
 import { PRESET_SCENARIOS } from './data/presetScenarios';
+import { buildLocalChemistryScenario } from './utils/localChemistryFallback';
 import type {
   ChemistryScenario,
   PerformanceMode,
@@ -115,7 +116,7 @@ export default function App() {
           body: JSON.stringify({ text }),
         });
 
-        if (!res.ok) {
+        if (!res.ok || !(res.headers.get('content-type') || '').includes('audio')) {
           setIsLoadingAudio(false);
           speakWithBrowserFallback(text);
           return;
@@ -168,34 +169,49 @@ export default function App() {
     setAiError(null);
     stopNarration();
 
+    const selectedSymbols = selectedElement ? [selectedElement.symbol] : [];
+    const applyScenario = (nextScenario: ChemistryScenario) => {
+      setInspectedElement(null);
+      setScenario(nextScenario);
+      setProgress(0);
+      setIsPlaying(true);
+      setIsGenerating(false);
+      void playNarration(nextScenario.narrationScript);
+    };
+
     try {
       const res = await fetch('/api/chemistry-scenario', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           prompt,
-          selectedElements: selectedElement ? [selectedElement.symbol] : [],
+          selectedElements: selectedSymbols,
         }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+
+      // Static hosting (e.g. GitHub Pages) has no Express backend: synthesize locally without errors
+      if (res.status === 404 || res.status === 405 || !isJson) {
+        applyScenario(buildLocalChemistryScenario(prompt, selectedSymbols));
+        return;
+      }
+
       const data = (await res.json()) as { scenario?: ChemistryScenario; error?: string };
       if (!res.ok || !data.scenario) {
+        if (res.status >= 500) {
+          applyScenario(buildLocalChemistryScenario(prompt, selectedSymbols));
+          return;
+        }
         setAiError(data.error ?? 'No se pudo generar el escenario tridimensional.');
         setIsGenerating(false);
         return;
       }
 
-      setInspectedElement(null);
-      setScenario(data.scenario);
-      setProgress(0);
-      setIsPlaying(true);
-      setIsGenerating(false);
-
-      // Automatically narrate the newly generated 3D scenario via ElevenLabs
-      void playNarration(data.scenario.narrationScript);
+      applyScenario(data.scenario);
     } catch {
-      setAiError('Error de conexión con el servidor de química.');
-      setIsGenerating(false);
+      applyScenario(buildLocalChemistryScenario(prompt, selectedSymbols));
     }
   };
 

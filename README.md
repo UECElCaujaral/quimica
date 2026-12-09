@@ -60,6 +60,17 @@ npm run build
 npm start
 ```
 
+## Publicar enlace en vivo con GitHub Actions (GitHub Pages)
+
+Este repositorio incluye el flujo automático `.github/workflows/deploy.yml` para generar un enlace público en GitHub Pages (`https://tu-usuario.github.io/tu-repositorio/`):
+
+1. Sube el proyecto a tu repositorio público en GitHub (en la rama `main` o `master`).
+2. Ve a **Settings → Pages** en tu repositorio de GitHub.
+3. En **Build and deployment → Source**, selecciona **GitHub Actions**.
+4. Ve a la pestaña **Actions** (o haz un push) para ejecutar **Desplegar en GitHub Pages**. Al finalizar, aparecerá el enlace directo de la aplicación.
+
+> En GitHub Pages (alojamiento estático sin servidor Node.js), la aplicación funciona de forma autónoma con el prólogo animado 2D/3D, la tabla periódica interactiva, el motor local de modelado 3D y la voz del navegador. Para usar Groq, Gemini y ElevenLabs en vivo, ejecútala con el servidor Node.js (`npm start`).
+
 ## Licencia
 
 Distribuido bajo la licencia Apache-2.0. Consulta el archivo `LICENSE` para más información.

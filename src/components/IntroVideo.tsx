@@ -194,7 +194,7 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
-      if (choreoRes.ok) {
+      if (choreoRes.ok && (choreoRes.headers.get('content-type') || '').includes('application/json')) {
         const payload = (await choreoRes.json()) as { choreography?: PrologueChoreography };
         if (payload.choreography && Array.isArray(payload.choreography.acts) && payload.choreography.acts.length > 0) {
           nextChoreography = payload.choreography;
@@ -216,7 +216,7 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
         body: JSON.stringify({ text: nextChoreography.narrationScript }),
       });
 
-      if (ttsRes.ok) {
+      if (ttsRes.ok && (ttsRes.headers.get('content-type') || '').includes('audio')) {
         const blob = await ttsRes.blob();
         if (completedRef.current) return;
 
