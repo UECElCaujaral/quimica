@@ -1,0 +1,6 @@
+{
+  "name": "Química 3D Lab",
+  "description": "Laboratorio interactivo de química en 3D con tabla periódica, generación de escenarios moleculares por IA y narración de voz.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
