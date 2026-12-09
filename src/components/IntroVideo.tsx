@@ -382,6 +382,86 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
     const ctx2d = canvas2d.getContext('2d');
     if (!ctx2d) return;
 
+    // Legacy GPUs can lack WebGL2 entirely. Keep the cinematic prologue alive
+    // with its native Canvas2D layer instead of letting Three.js crash the app.
+    const capabilityCanvas = document.createElement('canvas');
+    const capabilityContext = capabilityCanvas.getContext('webgl2');
+    const hasWebGL2 = Boolean(capabilityContext);
+    capabilityContext?.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!hasWebGL2) {
+      const resizeFallback = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+        canvas2d.width = Math.floor(window.innerWidth * dpr);
+        canvas2d.height = Math.floor(window.innerHeight * dpr);
+        ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resizeFallback();
+      window.addEventListener('resize', resizeFallback);
+      let fallbackFrame = 0;
+      let fallbackDisposed = false;
+      const fallbackTick = (now: number) => {
+        if (fallbackDisposed) return;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const t = now / 1000;
+        const acts = choreographyRef.current.acts;
+        const progress = timelineNormRef.current;
+        const act = acts.find((item) => progress >= item.tStart && progress <= item.tEnd) ?? acts[acts.length - 1];
+        const span = Math.max(0.01, act.tEnd - act.tStart);
+        const local = Math.max(0, Math.min(1, (progress - act.tStart) / span));
+        const cx = w / 2;
+        const cy = h * 0.48;
+        ctx2d.clearRect(0, 0, w, h);
+        const sky = ctx2d.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, act.skyTop);
+        sky.addColorStop(1, act.skyBottom);
+        ctx2d.fillStyle = sky;
+        ctx2d.fillRect(0, 0, w, h);
+        for (let i = 0; i < 38; i++) {
+          const x = (i * 173 + 29) % Math.max(1, w);
+          const y = (i * 97 + 41) % Math.max(1, h);
+          ctx2d.globalAlpha = 0.35 + 0.35 * Math.sin(t * 1.7 + i);
+          ctx2d.fillStyle = i % 2 ? act.accentColor : '#ffffff';
+          ctx2d.beginPath();
+          ctx2d.arc(x, y, 1 + (i % 3), 0, Math.PI * 2);
+          ctx2d.fill();
+        }
+        ctx2d.globalAlpha = 1;
+        const radius = Math.min(w, h) * (0.13 + local * 0.025);
+        ctx2d.save();
+        ctx2d.translate(cx, cy);
+        ctx2d.rotate(t * 0.12);
+        for (let ring = 0; ring < 3; ring++) {
+          ctx2d.beginPath();
+          ctx2d.ellipse(0, 0, radius * (1 + ring * 0.38), radius * (0.42 + ring * 0.12), ring * 0.7, 0, Math.PI * 2);
+          ctx2d.strokeStyle = ring % 2 ? act.glowColor : act.accentColor;
+          ctx2d.globalAlpha = 0.65 - ring * 0.12;
+          ctx2d.lineWidth = 2;
+          ctx2d.stroke();
+        }
+        ctx2d.globalAlpha = 1;
+        const core = ctx2d.createRadialGradient(0, 0, 4, 0, 0, radius * 0.72);
+        core.addColorStop(0, '#ffffff');
+        core.addColorStop(0.35, act.accentColor);
+        core.addColorStop(1, act.glowColor);
+        ctx2d.fillStyle = core;
+        ctx2d.shadowColor = act.glowColor;
+        ctx2d.shadowBlur = 28;
+        ctx2d.beginPath();
+        ctx2d.arc(0, 0, radius * 0.55, 0, Math.PI * 2);
+        ctx2d.fill();
+        ctx2d.shadowBlur = 0;
+        ctx2d.restore();
+        fallbackFrame = window.requestAnimationFrame(fallbackTick);
+      };
+      fallbackFrame = window.requestAnimationFrame(fallbackTick);
+      return () => {
+        fallbackDisposed = true;
+        cancelAnimationFrame(fallbackFrame);
+        window.removeEventListener('resize', resizeFallback);
+      };
+    }
+
     const isSoftwareGl = (() => {
       try {
         const probe = document.createElement('canvas');
