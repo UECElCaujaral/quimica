@@ -390,6 +390,7 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
   const progressRef = useRef(progress);
   const isPlayingRef = useRef(isPlaying);
   const scenarioRef = useRef(scenario);
+  const inspectedElementRef = useRef(inspectedElement);
   const [webglLost, setWebglLost] = useState(false);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [detectedSoftwareGl, setDetectedSoftwareGl] = useState(false);
@@ -408,6 +409,10 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
   useEffect(() => {
     scenarioRef.current = scenario;
   }, [scenario]);
+
+  useEffect(() => {
+    inspectedElementRef.current = inspectedElement;
+  }, [inspectedElement]);
 
   // Persistent scene controller refs so React UI updates never recreate WebGLRenderer
   const sceneObjectsRef = useRef<{
@@ -621,7 +626,7 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
         });
 
         // Selected element: animated Bohr atom with electron shells and orbiting electrons.
-        const element = inspectedElement;
+        const element = inspectedElementRef.current;
         if (element) {
           const atomR = Math.min(30, Math.max(18, Math.min(width, height) * 0.045));
           for (let shell = 0; shell < element.shells.length; shell++) {
