@@ -557,36 +557,66 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
         }
         ctx.globalAlpha = 1;
 
-        // Soft glass laboratory vessel.
-        const vesselW = Math.min(190, width * 0.24);
-        const vesselH = Math.min(250, height * 0.42);
-        const vesselX = cx - vesselW / 2;
-        const vesselY = cy - vesselH * 0.12;
-        const liquidLevel = vesselY + vesselH * (0.48 - 0.12 * Math.sin(elapsed * 1.5));
-        ctx.save();
-        ctx.shadowColor = hexToRgba(accent, 0.35); ctx.shadowBlur = 28;
-        ctx.beginPath(); ctx.moveTo(vesselX + vesselW * 0.25, vesselY);
-        ctx.lineTo(vesselX + vesselW * 0.75, vesselY); ctx.lineTo(vesselX + vesselW * 0.7, vesselY + vesselH * 0.12);
-        ctx.lineTo(vesselX + vesselW * 0.92, vesselY + vesselH * 0.9);
-        ctx.quadraticCurveTo(vesselX + vesselW * 0.5, vesselY + vesselH * 1.04, vesselX + vesselW * 0.08, vesselY + vesselH * 0.9);
-        ctx.lineTo(vesselX + vesselW * 0.3, vesselY + vesselH * 0.12); ctx.closePath();
-        ctx.fillStyle = 'rgba(145,210,255,.055)'; ctx.fill();
-        ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(190,225,255,.72)'; ctx.lineWidth = 2; ctx.stroke();
-        ctx.save(); ctx.beginPath(); ctx.rect(vesselX + 5, liquidLevel, vesselW - 10, vesselH * 0.55); ctx.clip();
-        const liquid = ctx.createLinearGradient(0, liquidLevel, 0, vesselY + vesselH);
-        liquid.addColorStop(0, hexToRgba(accent, 0.42)); liquid.addColorStop(1, hexToRgba(accent, 0.12));
-        ctx.fillStyle = liquid; ctx.fillRect(vesselX, liquidLevel, vesselW, vesselH);
-        ctx.strokeStyle = hexToRgba(accent, 0.8); ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(cx, liquidLevel, vesselW * 0.43, 8, 0, 0, Math.PI * 2); ctx.stroke();
-        for (let i = 0; i < 10; i++) {
-          const bx = vesselX + 20 + ((i * 31 + Math.sin(elapsed * 1.7 + i) * 12) % (vesselW - 40));
-          const by = vesselY + vesselH - ((elapsed * (20 + i * 3) + i * 29) % (vesselH * 0.55));
-          ctx.strokeStyle = 'rgba(220,245,255,.58)'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.arc(bx, by, 2 + (i % 3), 0, Math.PI * 2); ctx.stroke();
+        // Dedicated 2D illustration for each experiment's real apparatus.
+        const vesselW = Math.min(230, width * .29);
+        const vesselH = Math.min(270, height * .46);
+        const vesselY = cy - vesselH * .22;
+        const glass = 'rgba(205,235,255,.82)';
+        const drawGlass = (path: () => void) => {
+          ctx.save(); ctx.shadowColor = hexToRgba(accent,.35); ctx.shadowBlur = 22;
+          ctx.fillStyle = 'rgba(155,215,255,.055)'; ctx.strokeStyle = glass; ctx.lineWidth = 2.2;
+          path(); ctx.fill(); ctx.shadowBlur = 0; ctx.stroke(); ctx.restore();
+        };
+        const drawLiquid = (x:number,y:number,w:number,h:number) => {
+          ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+          const g = ctx.createLinearGradient(0,y,0,y+h);
+          g.addColorStop(0,hexToRgba(accent,.55)); g.addColorStop(1,hexToRgba(accent,.12));
+          ctx.fillStyle=g; ctx.fillRect(x,y,w,h);
+          ctx.strokeStyle=hexToRgba(accent,.9); ctx.lineWidth=2;
+          ctx.beginPath(); ctx.ellipse(x+w/2,y+3+Math.sin(elapsed*2)*2,w*.46,7,0,0,Math.PI*2); ctx.stroke();
+          for(let i=0;i<12;i++){const bx=x+12+((i*29+Math.sin(elapsed*1.8+i)*9)%(w-24));const by=y+h-((elapsed*(18+i%4*5)+i*23)%Math.max(20,h));ctx.beginPath();ctx.arc(bx,by,2+i%3,0,Math.PI*2);ctx.strokeStyle='rgba(225,248,255,.7)';ctx.lineWidth=1.2;ctx.stroke();}
+          ctx.restore();
+        };
+        const apparatus = activeScenario.apparatus;
+        ctx.save(); ctx.translate(cx,cy+12);
+        const shadow=ctx.createRadialGradient(0,100,4,0,100,180);
+        shadow.addColorStop(0,hexToRgba(accent,.2)); shadow.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle=shadow;ctx.beginPath();ctx.ellipse(0,100,180,28,0,0,Math.PI*2);ctx.fill();
+        if(apparatus==='burner'){
+          // Metal Bunsen burner, tripod, gauze and a layered flickering flame.
+          ctx.strokeStyle='#94a3b8';ctx.lineWidth=5;
+          for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3;ctx.beginPath();ctx.moveTo(Math.cos(a)*18,5);ctx.lineTo(Math.cos(a)*96,88);ctx.stroke();}
+          const metal=ctx.createLinearGradient(-20,0,20,0);metal.addColorStop(0,'#1e293b');metal.addColorStop(.5,'#cbd5e1');metal.addColorStop(1,'#334155');
+          ctx.fillStyle=metal;roundedRect(-17,-5,34,100,7);ctx.fill();ctx.fillStyle='#0f172a';roundedRect(-34,78,68,12,4);ctx.fill();
+          ctx.strokeStyle='#94a3b8';ctx.lineWidth=1;for(let i=-28;i<30;i+=8){ctx.beginPath();ctx.moveTo(i,79);ctx.lineTo(i+12,89);ctx.stroke();}
+          for(let i=0;i<3;i++){const flick=Math.sin(elapsed*13+i)*6;ctx.globalAlpha=.9-i*.18;ctx.fillStyle=i===0?'#38bdf8':i===1?'#f59e0b':'#fb7185';ctx.beginPath();ctx.moveTo(-12+i*3,-8);ctx.bezierCurveTo(-35-flick,-55,-8+flick,-105,0,-137-flick);ctx.bezierCurveTo(25+flick,-94,17,-48,12-i*3,-8);ctx.closePath();ctx.fill();}
+          ctx.globalAlpha=1;
+        }else if(apparatus==='electrodes'){
+          drawGlass(()=>{ctx.beginPath();ctx.moveTo(-112,-82);ctx.lineTo(112,-82);ctx.lineTo(100,100);ctx.quadraticCurveTo(0,116,-100,100);ctx.closePath();});
+          drawLiquid(-99,-5,198,110);
+          for(const [x,col] of [[-55,'#38bdf8'],[55,'#fb7185']] as [number,string][]){const g=ctx.createLinearGradient(x-8,0,x+8,0);g.addColorStop(0,'#1e293b');g.addColorStop(.5,col);g.addColorStop(1,'#334155');ctx.fillStyle=g;roundedRect(x-8,-126,16,172,4);ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,-126);ctx.lineTo(x,-165);ctx.stroke();for(let b=0;b<5;b++){const rise=(elapsed*24+b*31)%100;ctx.beginPath();ctx.arc(x+Math.sin(elapsed+b)*8,35-rise,2+b%3,0,Math.PI*2);ctx.strokeStyle='rgba(225,245,255,.8)';ctx.stroke();}}
+          ctx.strokeStyle='#cbd5e1';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-55,-160);ctx.lineTo(-55,-190);ctx.quadraticCurveTo(0,-205,55,-190);ctx.lineTo(55,-160);ctx.stroke();
+        }else if(apparatus==='flask'){
+          drawGlass(()=>{ctx.beginPath();ctx.moveTo(-24,-150);ctx.lineTo(24,-150);ctx.lineTo(24,-82);ctx.lineTo(102,88);ctx.quadraticCurveTo(0,119,-102,88);ctx.lineTo(-24,-82);ctx.closePath();});
+          ctx.save();ctx.beginPath();ctx.moveTo(-18,-52);ctx.lineTo(18,-52);ctx.lineTo(90,85);ctx.quadraticCurveTo(0,105,-90,85);ctx.closePath();ctx.clip();drawLiquid(-88,5,176,100);ctx.restore();
+          ctx.strokeStyle=glass;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-29,-151);ctx.lineTo(29,-151);ctx.stroke();
+          for(let i=0;i<8;i++){const x=Math.sin(elapsed*.8+i*1.7)*(18+i*8),y=-165-((elapsed*18+i*29)%95);ctx.fillStyle='rgba(220,240,255,.18)';ctx.beginPath();ctx.arc(x,y,5+i%4,0,Math.PI*2);ctx.fill();}
+        }else if(apparatus==='beaker'){
+          drawGlass(()=>{ctx.beginPath();ctx.moveTo(-92,-118);ctx.lineTo(92,-118);ctx.lineTo(82,108);ctx.quadraticCurveTo(0,120,-82,108);ctx.closePath();});
+          drawLiquid(-79,-15,158,220);
+          ctx.strokeStyle='rgba(225,245,255,.8)';ctx.lineWidth=2;for(let i=0;i<7;i++){const y=-85+i*25;ctx.beginPath();ctx.moveTo(55,y);ctx.lineTo(i%2?72:65,y);ctx.stroke();}
+        }else if(apparatus==='catalyst'){
+          ctx.fillStyle='#334155';roundedRect(-130,90,260,18,8);ctx.fill();
+          const dome=ctx.createLinearGradient(0,-130,0,95);dome.addColorStop(0,'rgba(180,225,255,.02)');dome.addColorStop(1,'rgba(180,225,255,.16)');
+          ctx.fillStyle=dome;ctx.strokeStyle=glass;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,24,124,115,0,Math.PI,Math.PI*2);ctx.closePath();ctx.fill();ctx.stroke();
+          for(let x=-76;x<=76;x+=38)for(let y=-10;y<=62;y+=36){ctx.fillStyle='#94a3b8';ctx.beginPath();ctx.arc(x,y,8,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fbbf24';ctx.stroke();const pulse=.5+.5*Math.sin(elapsed*3+x+y);ctx.fillStyle='rgba(251,191,36,'+pulse+')';ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);ctx.fill();}
+        }else{
+          ctx.fillStyle='#26364b';roundedRect(-150,80,300,26,10);ctx.fill();ctx.strokeStyle=accent;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(0,82,145,28,0,0,Math.PI*2);ctx.stroke();
+          ctx.globalAlpha=.4;for(let r=1;r<=4;r++){ctx.beginPath();ctx.ellipse(0,82,28*r,6*r,0,0,Math.PI*2);ctx.stroke();}ctx.globalAlpha=1;
         }
-        ctx.restore(); ctx.restore();
-        ctx.fillStyle = 'rgba(226,242,255,.75)'; ctx.font = '10px Inter, sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(activeScenario.apparatus.replace('_', ' ').toUpperCase(), cx, vesselY + vesselH + 24);
+        ctx.restore();
+        ctx.fillStyle='rgba(226,242,255,.8)';ctx.font='700 10px Inter,sans-serif';ctx.textAlign='center';
+        ctx.fillText(apparatus.replace('_',' ').toUpperCase(),cx,cy+vesselH*.55+38);
 
         // Render actual scenario molecules and their bonds as luminous ball-and-stick models.
         const molecules = activeScenario.molecules || [];
