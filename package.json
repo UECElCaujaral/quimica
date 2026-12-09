@@ -1,7 +1,9 @@
 {
-  "name": "react-example",
-  "private": true,
-  "version": "0.0.0",
+  "name": "quimica-3d-lab",
+  "private": false,
+  "version": "1.0.0",
+  "description": "Laboratorio interactivo de química en 3D con tabla periódica, generación de escenarios moleculares por IA y narración de voz.",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
