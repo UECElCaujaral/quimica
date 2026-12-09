@@ -458,6 +458,10 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
 
         const subject = act.subjectType;
         if (subject === 'bohr_atom') {
+          // Visible proton/neutron nucleus beneath the electron-shell choreography.
+          const nucleusR = Math.max(13, radius * .22);
+          for (let n=0;n<13;n++){const a=n*2.399,rr=nucleusR*Math.sqrt(n/13);ctx2d.fillStyle=n%2?'#fb7185':'#e2e8f0';ctx2d.shadowColor=ctx2d.fillStyle;ctx2d.shadowBlur=10;ctx2d.beginPath();ctx2d.arc(Math.cos(a)*rr,Math.sin(a)*rr,nucleusR*.24,0,Math.PI*2);ctx2d.fill();}
+          ctx2d.shadowBlur=0;
           for (let shell = 0; shell < 4; shell++) {
             ctx2d.save(); ctx2d.rotate(shell * 0.58 + t * (shell % 2 ? -0.16 : 0.12));
             ctx2d.beginPath(); ctx2d.ellipse(0, 0, radius * (0.7 + shell * 0.32), radius * (0.42 + shell * 0.2), 0, 0, Math.PI * 2);
@@ -508,6 +512,11 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
           }
           ctx2d.globalAlpha = 1;
         } else {
+          // Detailed fusion-star corona and magnetic plasma arcs.
+          for(let ray=0;ray<42;ray++){const a=ray*Math.PI*2/42+t*.08,inner=radius*(.72+.05*Math.sin(t*2+ray)),outer=radius*(1.08+.16*Math.sin(t*1.7+ray*1.9));ctx2d.strokeStyle=ray%3?act.accentColor:act.glowColor;ctx2d.globalAlpha=.2+.22*(ray%4)/4;ctx2d.lineWidth=ray%5===0?4:1.5;ctx2d.beginPath();ctx2d.moveTo(Math.cos(a)*inner,Math.sin(a)*inner);ctx2d.quadraticCurveTo(Math.cos(a+.12)*outer*1.1,Math.sin(a+.12)*outer*1.1,Math.cos(a)*outer,Math.sin(a)*outer);ctx2d.stroke();}
+          ctx2d.globalAlpha=1;
+          for(let loop=0;loop<4;loop++){ctx2d.strokeStyle=loop%2?act.glowColor:act.accentColor;ctx2d.globalAlpha=.45;ctx2d.lineWidth=2;ctx2d.beginPath();ctx2d.ellipse(0,0,radius*(1.05+loop*.12),radius*(.3+loop*.04),loop*.55+t*.08,Math.PI,Math.PI*2);ctx2d.stroke();}
+          ctx2d.globalAlpha=1;
           const core = ctx2d.createRadialGradient(-radius * 0.2, -radius * 0.25, 4, 0, 0, radius * 0.78);
           core.addColorStop(0, '#ffffff'); core.addColorStop(0.3, act.accentColor); core.addColorStop(1, act.glowColor);
           ctx2d.fillStyle = core; ctx2d.shadowColor = act.glowColor; ctx2d.shadowBlur = 38;
