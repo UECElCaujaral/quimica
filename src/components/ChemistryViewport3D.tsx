@@ -391,6 +391,7 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
   const isPlayingRef = useRef(isPlaying);
   const scenarioRef = useRef(scenario);
   const [webglLost, setWebglLost] = useState(false);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [detectedSoftwareGl, setDetectedSoftwareGl] = useState(false);
 
   // Camera control helpers exposed via ref
@@ -447,13 +448,28 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
       }
     })();
 
+    // Three.js r187 requires WebGL2. Older GPUs (for example Intel G45/G43) cannot
+    // create this context, so do not construct WebGLRenderer when the capability is absent.
+    if (isSoftwareGl && !document.createElement('canvas').getContext('webgl2')) {
+      setWebglUnavailable(true);
+      return;
+    }
+
     setDetectedSoftwareGl(isSoftwareGl);
+    setWebglUnavailable(false);
 
     const lowPerf = isSoftwareGl || performanceMode === 'low';
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !lowPerf,
-      powerPreference: lowPerf ? 'low-power' : 'high-performance',
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !lowPerf,
+        powerPreference: lowPerf ? 'low-power' : 'high-performance',
+      });
+    } catch (error) {
+      console.warn('WebGL2 no está disponible; se usará la vista 2D de compatibilidad.', error);
+      setWebglUnavailable(true);
+      return;
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -1039,7 +1055,27 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
   return (
     <div className="relative flex-1 w-full min-h-[340px] bg-[#0B101B] overflow-hidden">
       {/* Dedicated WebGL Mount Container */}
-      <div ref={mountRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <div ref={mountRef} className={`w-full h-full cursor-grab active:cursor-grabbing ${webglUnavailable ? 'hidden' : ''}`} />
+
+      {webglUnavailable && (
+        <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_45%,#142b49_0%,#0b101b_68%)]">
+          <div className="absolute inset-0 opacity-25" style={{ backgroundImage: 'linear-gradient(rgba(56,189,248,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.18) 1px,transparent 1px)', backgroundSize: '42px 42px' }} />
+          <div className="relative flex flex-col items-center justify-center px-6 text-center">
+            <div className="relative flex h-56 w-56 items-center justify-center sm:h-72 sm:w-72">
+              <div className="absolute inset-5 rounded-full border border-sky-400/35 rotate-12" />
+              <div className="absolute inset-0 rounded-full border border-cyan-300/25 -rotate-12" />
+              <div className="absolute inset-10 rounded-full border border-indigo-300/30 rotate-45" />
+              <div className="absolute h-16 w-16 rounded-full bg-amber-300 shadow-[0_0_55px_18px_rgba(251,191,36,.28)]" />
+              {['-translate-x-20 -translate-y-12 bg-sky-300','translate-x-20 -translate-y-10 bg-rose-400','translate-x-0 translate-y-24 bg-emerald-300'].map((cls) => <span key={cls} className={`absolute h-5 w-5 rounded-full shadow-[0_0_22px_currentColor] ${cls}`} />)}
+            </div>
+            <div className="mt-3 max-w-lg rounded-xl border border-sky-400/20 bg-slate-950/65 px-5 py-4 shadow-2xl">
+              <p className="text-[10px] font-mono uppercase tracking-[.24em] text-sky-300">Modo de compatibilidad 2D</p>
+              <h2 className="mt-1 text-lg font-semibold text-white">Vista molecular simplificada</h2>
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">Este equipo no dispone de WebGL 2. El laboratorio sigue disponible en modo ligero; puedes explorar los elementos y las reacciones sin que la aplicación se bloquee.</p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Top-Left Semantic Info Overlay (No backdrop-blur over WebGL, no pills) */}
       <div className="pointer-events-none absolute top-4 left-4 right-4 sm:right-auto max-w-xl z-10">
