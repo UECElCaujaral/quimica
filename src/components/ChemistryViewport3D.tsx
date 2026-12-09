@@ -450,7 +450,11 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
 
     // Three.js r187 requires WebGL2. Older GPUs (for example Intel G45/G43) cannot
     // create this context, so do not construct WebGLRenderer when the capability is absent.
-    if (isSoftwareGl && !document.createElement('canvas').getContext('webgl2')) {
+    const capabilityProbe = document.createElement('canvas');
+    const capabilityContext = capabilityProbe.getContext('webgl2');
+    const hasWebGL2 = Boolean(capabilityContext);
+    capabilityContext?.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!hasWebGL2) {
       setWebglUnavailable(true);
       return;
     }
