@@ -1296,7 +1296,6 @@ export const ChemistryViewport3D: React.FC<ChemistryViewport3DProps> = ({
       {/* Dedicated WebGL Mount Container */}
       <div ref={mountRef} className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing" />
 
-}
 
       {/* Top-Left Semantic Info Overlay (No backdrop-blur over WebGL, no pills) */}
       <div className="pointer-events-none absolute top-4 left-4 right-4 sm:right-auto max-w-xl z-10">
