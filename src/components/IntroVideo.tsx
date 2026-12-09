@@ -385,7 +385,9 @@ export const IntroVideo: React.FC<IntroVideoProps> = ({ onComplete }) => {
     // Legacy GPUs can lack WebGL2 entirely. Keep the cinematic prologue alive
     // with its native Canvas2D layer instead of letting Three.js crash the app.
     const capabilityCanvas = document.createElement('canvas');
-    const hasWebGL2 = Boolean(capabilityCanvas.getContext('webgl2'));
+    const capabilityContext = capabilityCanvas.getContext('webgl2');
+    const hasWebGL2 = Boolean(capabilityContext);
+    capabilityContext?.getExtension('WEBGL_lose_context')?.loseContext();
     if (!hasWebGL2) {
       const resizeFallback = () => {
         const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
